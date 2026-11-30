@@ -73,3 +73,7 @@ team members after completing the
 breaking changes pass with a warning instead of blocking.
 
 ## Components
+
+- [upload-artifact](/upload-artifact/) action (gitleaks secured)
+- [matrix](/matrix/) action for testing python projects
+- [pre-commit-hooks](/.pre-commit-hooks.yaml)
