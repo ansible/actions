@@ -113,7 +113,8 @@ if [[ -z "$gitleaks_cmd" ]]; then
         else
             tmp_file=$(mktemp)
         fi
-        curl -Lf -o "$tmp_file" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${platform}.${archive}"
+        curl -Lf --retry 5 --retry-all-errors --retry-delay 2 -o "$tmp_file" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${platform}.${archive}"
         if [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "cygwin"* ]]; then
             unzip -p "$tmp_file" gitleaks.exe > "$USERPROFILE\AppData\Local\Microsoft\WindowsApps\gitleaks.exe"
             gitleaks_cmd=~/.local/bin/gitleaks
