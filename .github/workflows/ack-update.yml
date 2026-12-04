@@ -4,7 +4,6 @@ on:
   workflow_run:
     workflows: [ack]
     types: [completed]
-
 concurrency:
   group: ack-update-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false

@@ -4,7 +4,6 @@ on:
   pull_request:
     types: [opened, reopened, edited, labeled, unlabeled, synchronize]
   merge_group:
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
