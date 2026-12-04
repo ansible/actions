@@ -19,4 +19,4 @@ jobs:
       artifact-pattern: logs.zip
       check-name: sonar
     secrets:
-      CICD_ORG_SONAR_TOKEN_CICD_BOT: ${{ secrets[vars.SONAR_TOKEN_SECRET_NAME] }}
+      CICD_ORG_SONAR_TOKEN_CICD_BOT: ${{ secrets.CICD_ORG_SONAR_TOKEN_CICD_BOT }}
