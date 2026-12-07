@@ -56,13 +56,12 @@ jobs:
                 const headSha = context.payload.workflow_run.head_sha;
                 const headBranch = context.payload.workflow_run.head_branch;
                 const headRepoFullName = context.payload.workflow_run.head_repository?.full_name;
-                const { data: prs } = await github.rest.pulls.list({
+                const prs = await github.paginate(github.rest.pulls.list, {
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   state: 'open',
                   sort: 'updated',
                   direction: 'desc',
-                  per_page: 100,
                 });
                 const match = prs.find(pr => pr.head.sha === headSha)
                   || prs.find(pr => pr.head.ref === headBranch && pr.head.repo?.full_name === headRepoFullName);
@@ -71,11 +70,10 @@ jobs:
 
               if (cleanupPrNumber) {
                 const marker = '<!-- openapi-changelog-fragment-check -->';
-                const { data: comments } = await github.rest.issues.listComments({
+                const comments = await github.paginate(github.rest.issues.listComments, {
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: cleanupPrNumber,
-                  per_page: 100,
                 });
                 const stale = comments.find(c => c.body?.includes(marker));
                 if (stale) {
@@ -99,13 +97,12 @@ jobs:
               const headRepoFullName = context.payload.workflow_run.head_repository?.full_name;
               core.info(`pull_requests empty, searching for PR by head SHA ${headSha}`);
 
-              const { data: prs } = await github.rest.pulls.list({
+              const prs = await github.paginate(github.rest.pulls.list, {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 state: 'open',
                 sort: 'updated',
                 direction: 'desc',
-                per_page: 100,
               });
 
               const match = prs.find(pr => pr.head.sha === headSha)
@@ -183,14 +180,13 @@ jobs:
 
             // Footer with metadata
             if (results.changed_specs && results.changed_specs.length > 0) {
-              body += `\n<sub>Changed specs: \`${results.changed_specs.join('`, `')}\`</sub>\n`;
+              body += `\n<sub>Changed specs: \`${results.changed_specs.map(s => s.path || String(s)).join('`, `')}\`</sub>\n`;
             }
 
-            const { data: comments } = await github.rest.issues.listComments({
+            const comments = await github.paginate(github.rest.issues.listComments, {
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: prNumber,
-              per_page: 100,
             });
 
             const existingComment = comments.find(c => c.body?.includes(marker));
