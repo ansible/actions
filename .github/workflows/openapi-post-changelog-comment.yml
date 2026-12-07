@@ -134,7 +134,7 @@ jobs:
 
               body += `## 📝 Changelog Fragment Required\n\n`;
               body += `OpenAPI spec changes were detected, but no changelog fragment was found.\n\n`;
-              body += `**Action required:** Copy the skeleton below into \`changelogs/fragments/YYYYMMDD-<description>.yaml\`\n\n`;
+              body += `**Action required:** Copy the skeleton below into \`api_changelog/fragments/YYYYMMDD-<description>.yaml\`\n\n`;
               body += `\`\`\`yaml\n`;
               body += skeleton;
               body += `\n\`\`\`\n\n`;
