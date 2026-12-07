@@ -45,14 +45,23 @@ analyze the same completed source run. No additional fork analysis path is
 introduced through `post.yml`. The required `SonarCloud Code Analysis` context
 continues to come from the scanner; the custom `sonar` context remains on the
 other-event path.
+The active main ruleset requires `SonarCloud Code Analysis` from the Sonar
+integration; it does not require the optional custom `sonar` check. No required
+context is being renamed or removed by this split.
 
 ## Rollout and verification
 
-1. Merge [team-devtools PR #551](https://github.com/ansible/team-devtools/pull/551)
-   first. If squash/rebase changes the shared SHA, re-pin all shared workflow
-   calls to the reviewed commit on shared `main` before merging this caller.
-   Callers pin the shared implementation to a reviewed commit. A new trusted
-   follow-up runs only after its definition exists on the default branch.
+Track live results in
+[the rollout checklist](https://github.com/ansible/actions/issues/176).
+Keep AAP-103650 open
+until production evidence is linked. Default-branch-only follower behavior is
+not established by legacy or PR-branch green checks.
+
+1. [team-devtools PR #551](https://github.com/ansible/team-devtools/pull/551)
+   is merged. All four shared calls now pin reviewed merge commit
+   `5c301590627b226ba341527cecedaefb00f23bf4`. A migrated PR-event ACK must
+   run real jobs and succeed before merge. The required SonarCloud analysis
+   must also succeed; neither gate is waived by local checks.
 2. Smoke-test a same-repository PR and a fork PR. Verify conventional title edits,
    label additions/removals, and new commits rerun ACK, and labels are applied
    without 403 errors. Unclassified PRs must fail until classified.
@@ -84,3 +93,15 @@ It no longer calls the shared ACK workflow in that implementation.
 [GitHub workflow-run security](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
 
 [GitHub reusable workflow environment secrets](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)
+
+## Environment-secret precedence
+
+GitHub documents that the environment secret takes precedence over a passed
+repository/organization secret with the same name. The execution job in the
+shared updater selects the caller repository's `ack` environment. Keep the
+named mappings: GitHub also documents that omitting the secret from the caller
+can leave it empty in a reusable workflow. Do not add unsupported `environment`
+to the caller job or duplicate token values merely to work around precedence.
+Live token validity/scopes and bot operations remain rollout acceptance checks.
+
+[GitHub environment-secret precedence](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)
