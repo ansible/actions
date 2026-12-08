@@ -13,7 +13,7 @@ on:
         description: "Directory where changelog fragments live"
         required: false
         type: string
-        default: "changelogs/fragments"
+        default: "api_changelog/fragments"
     outputs:
       has-spec-changes:
         description: "Whether OpenAPI spec files were modified"

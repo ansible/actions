@@ -183,7 +183,7 @@ class TestSpecChangeDetection:
 
     def test_fragment_file_not_in_specs(self) -> None:
         """Fragment files outside spec paths are excluded."""
-        files = [{"filename": "changelogs/fragments/fix.yaml", "status": "added"}]
+        files = [{"filename": "api_changelog/fragments/fix.yaml", "status": "added"}]
         result = classify_spec_changes(files, "openapi/*.yaml")
         assert not result
 

@@ -10,4 +10,5 @@ minmax
 nonbreaking
 oasdiff
 pydoclint
+pytestmark
 showlocals
