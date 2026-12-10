@@ -1,0 +1,23 @@
+---
+name: RH DVCS PR Checker
+description: Check for an AAP issue key in the PR title, source branch, or commits.
+inputs:
+  allow_no_jira:
+    description: Accept the case-sensitive NO_JIRA marker instead of an AAP issue key.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+    - name: Validate PR for DVCS
+      shell: bash
+      env:
+        DVCS_ACTION_PATH: ${{ github.action_path }}
+        PULL_REQUEST: ${{ toJSON(github.event.pull_request) }}
+        GITHUB_TOKEN: ${{ github.token }}
+        ALLOW_NO_JIRA: ${{ inputs.allow_no_jira }}
+      run: python "$DVCS_ACTION_PATH/check_dvcs.py"
