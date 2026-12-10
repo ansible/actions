@@ -115,8 +115,9 @@ if [[ -z "$gitleaks_cmd" ]]; then
         fi
         curl -Lf -o "$tmp_file" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${platform}.${archive}"
         if [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "cygwin"* ]]; then
-            unzip -p "$tmp_file" gitleaks.exe > "$USERPROFILE\AppData\Local\Microsoft\WindowsApps\gitleaks.exe"
-            gitleaks_cmd=~/.local/bin/gitleaks
+            # Windows runners include tar with ZIP support, but may lack unzip.
+            tar -xf "$tmp_file" -C ~/.local/bin/ gitleaks.exe
+            gitleaks_cmd=~/.local/bin/gitleaks.exe
         else
             tar xf "$tmp_file" -C ~/.local/bin/ gitleaks
             gitleaks_cmd=~/.local/bin/gitleaks
