@@ -131,16 +131,20 @@ def validate(environment: dict[str, str]) -> bool:
     parsed = urlsplit(api)
     if (
         not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
-        or type(number) is not int
+        or not isinstance(number, int)
+        or isinstance(number, bool)
         or number <= 0
-        or parsed.scheme != "https"
+    ):
+        msg = "Commit lookup requires GITHUB_REPOSITORY and a positive PR number"
+        raise ValidationError(msg)
+    if (
+        parsed.scheme != "https"
         or not parsed.hostname
         or parsed.username is not None
         or parsed.password is not None
-        or parsed.query
-        or parsed.fragment
+        or any((parsed.query, parsed.fragment))
     ):
-        msg = "Commit lookup requires GITHUB_REPOSITORY, positive PR number, and HTTPS GITHUB_API_URL"
+        msg = "Commit lookup requires an HTTPS GITHUB_API_URL"
         raise ValidationError(msg)
     # Never send credentials to URLs supplied by pull request content.
     return commits_match(
