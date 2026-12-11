@@ -115,8 +115,15 @@ if [[ -z "$gitleaks_cmd" ]]; then
         fi
         curl -Lf -o "$tmp_file" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${platform}.${archive}"
         if [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "cygwin"* ]]; then
-            unzip -p "$tmp_file" gitleaks.exe > "$USERPROFILE\AppData\Local\Microsoft\WindowsApps\gitleaks.exe"
-            gitleaks_cmd=~/.local/bin/gitleaks
+            # PowerShell is available on Windows runners even when unzip is absent.
+            # Pass paths through environment variables to avoid shell interpolation.
+            GITLEAKS_ARCHIVE="$(cygpath -w "$tmp_file")"
+            GITLEAKS_DESTINATION="$(cygpath -w ~/.local/bin)"
+            export GITLEAKS_ARCHIVE GITLEAKS_DESTINATION
+            # shellcheck disable=SC2016
+            powershell.exe -NoProfile -NonInteractive -Command \
+                'Expand-Archive -LiteralPath $env:GITLEAKS_ARCHIVE -DestinationPath $env:GITLEAKS_DESTINATION -Force'
+            gitleaks_cmd=~/.local/bin/gitleaks.exe
         else
             tar xf "$tmp_file" -C ~/.local/bin/ gitleaks
             gitleaks_cmd=~/.local/bin/gitleaks

@@ -154,6 +154,20 @@ jobs:
       - name: Run oasdiff tests
         run: uv run pytest tests/oasdiff/ -v
 
+  dvcs:
+    needs: prek
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Smoke test DVCS action
+        uses: ./dvcs
+        with:
+          allow_no_jira: "true"
+        if: github.event_name == 'pull_request'
+
   matrix:
     needs: prek
     runs-on: ubuntu-24.04
@@ -468,6 +482,7 @@ jobs:
   check:
     needs:
       - tox
+      - dvcs
       - matrix
       - upload-artifact
       - oasdiff
