@@ -309,7 +309,11 @@ jobs:
             change_title="API specification removed"
           elif [ -s /tmp/oasdiff-changelog.json ]; then
             # oasdiff v1.18.5 serializes level as int: ERR=3, WARN=2, INFO=1
-            breaking_count=$(jq -r '[.[] | select(.level >= 3)] | length' /tmp/oasdiff-changelog.json 2>/dev/null || echo "0")
+            # WARN counts as breaking: taxonomy Category 2 says removing ANY
+            # response field (optional included) is breaking, and the detector
+            # gates on --fail-on WARN. The generator must agree, or a blocked
+            # PR gets a skeleton claiming breaking: false (AAP-105560).
+            breaking_count=$(jq -r '[.[] | select(.level >= 2)] | length' /tmp/oasdiff-changelog.json 2>/dev/null || echo "0")
             if [ "$breaking_count" -gt 0 ]; then
               is_breaking="true"
             fi
