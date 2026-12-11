@@ -152,7 +152,10 @@ jobs:
           rm /tmp/oasdiff.tar.gz
 
       - name: Run oasdiff tests
-        run: uv run pytest tests/oasdiff/ -v
+        # tests/changelog/ is included here, not in the tox jobs, because its
+        # empirical threshold tests need the oasdiff binary which only this
+        # job installs (AAP-105560).
+        run: uv run pytest tests/oasdiff/ tests/changelog/ -v
 
   matrix:
     needs: prek
