@@ -45,11 +45,14 @@ EXPECTED_RULES = {
 
 
 def _oasdiff_available() -> bool:
-    result = subprocess.run(
-        ["oasdiff", "--help"],
-        capture_output=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            ["oasdiff", "--help"],
+            capture_output=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        return False
     return result.returncode == 0
 
 
