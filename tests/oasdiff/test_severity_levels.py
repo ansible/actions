@@ -15,7 +15,13 @@ The breaking-change gate must match the handbook's breaking-change policy
 The overrides are shipped inline (heredoc) in both workflows so they
 travel with the pin consumers use; ``config/oasdiff-severity-levels.txt``
 is the reference copy these tests keep in sync.
+
+The node-harness pattern in this package deliberately mirrors the
+changelog commenter tests; pylint's duplicate-code check fires on the
+shared shape, so it is disabled for this module.
 """
+
+# pylint: disable=duplicate-code
 
 import re
 import subprocess
@@ -42,6 +48,9 @@ EXPECTED_RULES = {
     "response-body-one-of-added": "info",
     "response-property-enum-value-removed": "warn",
 }
+
+# Each line in a severity-levels file is exactly "<rule-id> <level>".
+RULE_FIELDS = 2
 
 
 def _oasdiff_available() -> bool:
@@ -74,7 +83,7 @@ def _parse_rules(text: str) -> dict[str, str]:
         if not line:
             continue
         parts = line.split()
-        assert len(parts) == 2, f"malformed severity line: {line!r}"
+        assert len(parts) == RULE_FIELDS, f"malformed severity line: {line!r}"
         rules[parts[0]] = parts[1]
     return rules
 
@@ -101,7 +110,8 @@ def _heredoc_rules(workflow_path: Path) -> dict[str, str]:
             if match:
                 rules = _parse_rules(match.group(1))
                 assert not found or found == rules, (
-                    f"multiple conflicting severity heredocs in {workflow_path.name}"
+                    f"multiple conflicting severity override blocks in "
+                    f"{workflow_path.name}"
                 )
                 found = rules
     return found
@@ -154,6 +164,7 @@ class TestSeverityOverrideBehavior:
         self,
         base: Path,
         revised: Path,
+        *,
         with_overrides: bool = True,
     ) -> bool:
         """Run the detector workflow's oasdiff command and report blocking.
@@ -203,7 +214,7 @@ class TestSeverityOverrideBehavior:
         )
 
     def test_anyof_add_passes_with_and_without_overrides(self) -> None:
-        """anyOf additions pass regardless: oasdiff 1.18.5 has no rule."""
+        """An anyOf addition passes regardless: oasdiff 1.18.5 has no rule."""
         revised = TESTS_DIR / "nonbreaking-anyof-add.yaml"
         base = TESTS_DIR / "union-anyof-base.yaml"
         assert not self._breaking(base, revised, with_overrides=True)

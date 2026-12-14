@@ -1,3 +1,4 @@
+---
 openapi: 3.0.3
 info:
   title: Test API
@@ -8,68 +9,68 @@ paths:
       summary: List jobs
       operationId: listJobs
       parameters:
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          default: 1
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
       responses:
-        '200':
+        "200":
           description: OK
           content:
             application/json:
               schema:
                 type: object
                 required:
-                - count
-                - results
+                  - count
+                  - results
                 properties:
                   count:
                     type: integer
                   results:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Job'
+                      $ref: "#/components/schemas/Job"
   /api/v1/jobs/{id}:
     get:
       summary: Get a job
       operationId: getJob
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
       responses:
-        '200':
+        "200":
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Job'
+                $ref: "#/components/schemas/Job"
   /api/v1/jobs/{id}/cancel:
     post:
       summary: Cancel a job
       operationId: cancelJob
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
       responses:
-        '202':
+        "202":
           description: Accepted
 components:
   schemas:
     Job:
       type: object
       required:
-      - id
-      - name
-      - status
-      - description
+        - id
+        - name
+        - status
+        - description
       properties:
         id:
           type: integer
@@ -78,11 +79,11 @@ components:
         status:
           type: string
           enum:
-          - pending
-          - running
-          - successful
-          - failed
-          - canceled
+            - pending
+            - running
+            - successful
+            - failed
+            - canceled
         description:
           type: string
         created:
@@ -90,11 +91,11 @@ components:
           format: date-time
         payload:
           oneOf:
-          - type: object
-            required:
-            - kind
-            properties:
-              kind:
-                type: string
-                enum:
-                - widget
+            - type: object
+              required:
+                - kind
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - widget

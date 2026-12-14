@@ -5,7 +5,7 @@
 inline overrides that adjust four oasdiff 1.18.5 rules to match the
 [API lifecycle policy](https://handbook.eng.ansible.com/Processes_Guidelines/api-lifecycle-policy):
 
-```
+```text
 response-property-enum-value-added info
 response-property-one-of-added info
 response-body-one-of-added info

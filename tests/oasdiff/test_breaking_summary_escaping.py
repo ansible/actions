@@ -9,8 +9,12 @@ into that comment.
 
 These tests run the actual JavaScript from the workflow YAML under node
 with a stubbed ``core`` client, following the pattern in
-``tests/changelog/test_changelog_commenter.py``.
+``tests/changelog/test_changelog_commenter.py``. The harness shape is a
+deliberate mirror of that file; pylint's duplicate-code check fires on
+the shared shape, so it is disabled for this module.
 """
+
+# pylint: disable=duplicate-code
 
 import json
 import re
@@ -104,7 +108,7 @@ def _visible_markdown(body: str) -> str:
     return stripped
 
 
-def _run_build_results(tmp_path: Path, has_breaking: bool) -> dict[str, Any]:
+def _run_build_results(tmp_path: Path, has_breaking: bool) -> dict[str, Any]:  # pylint: disable=inconsistent-return-statements
     """Run the summary-building script under node with a stubbed core.
 
     Args:

@@ -10,6 +10,7 @@ mediatype
 minmax
 nonbreaking
 oasdiff
+oasdiff's
 pydoclint
 pytestmark
 showlocals
