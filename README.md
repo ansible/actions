@@ -14,6 +14,47 @@ development, contact Ansible DevTools team.
 Reusable workflows follow `<category>-<action>-<target>.yml` (e.g.,
 `oasdiff-detect-breaking-changes.yml`).
 
+### API contract workflows: the `api-contract-stable` tag
+
+The five API contract workflows contributed by
+[ANSTRAT-2346](https://redhat.atlassian.net/browse/ANSTRAT-2346) are consumed
+through the `api-contract-stable` tag:
+
+- `oasdiff-detect-breaking-changes.yml`
+- `oasdiff-post-breaking-change-comment.yml`
+- `openapi-changelog-fragment.yml`
+- `openapi-post-changelog-comment.yml`
+- `approval-label-authorization.yml`
+
+```yaml
+uses: ansible/actions/.github/workflows/oasdiff-detect-breaking-changes.yml@api-contract-stable
+```
+
+**Scope.** `api-contract-stable` is supported for these five workflows only.
+A git tag points at a commit of the whole repository, but the tag is promoted
+based on these workflows and their supporting files (for example,
+`config/changelog-fragment-schema.json`) alone. Do not reference other actions
+or workflows in this repository through `api-contract-stable`; use their own
+versioning instead.
+
+**Promotion.** Changes merge to `main`, run in a canary consumer repository,
+and are then promoted by moving `api-contract-stable` to the validated commit.
+Consumers pick up a promotion on their next workflow run, with no change in
+their repository.
+
+**Protection.** A repository ruleset restricts who can create, move, or delete
+`api-contract-stable`. Tag moves are manual and follow the documented
+promotion steps.
+
+**Auditability.** Each run records the exact commit it executed. The run
+summary page lists it under "referenced workflows", and the Actions API returns
+it in `referenced_workflows`.
+
+**Pinning instead.** Repositories that prefer to review each update can pin a
+full commit SHA instead of the tag. If you use Dependabot or Renovate to update
+SHA pins, configure a cooldown so a new commit is not adopted before it has
+been reviewed.
+
 ### oasdiff: Breaking Change Detection
 
 Detects breaking API changes in PRs by comparing OpenAPI specs against
@@ -34,7 +75,7 @@ on:
       - "schema.json"
 jobs:
   detect:
-    uses: ansible/actions/.github/workflows/oasdiff-detect-breaking-changes.yml@<sha>
+    uses: ansible/actions/.github/workflows/oasdiff-detect-breaking-changes.yml@api-contract-stable
     with:
       spec-path: "schema.json"  # path to your OpenAPI spec
 ```
@@ -51,7 +92,7 @@ permissions:
   pull-requests: write
 jobs:
   comment:
-    uses: ansible/actions/.github/workflows/oasdiff-post-breaking-change-comment.yml@<sha>
+    uses: ansible/actions/.github/workflows/oasdiff-post-breaking-change-comment.yml@api-contract-stable
 ```
 
 **Inputs (`oasdiff-detect-breaking-changes.yml`):**
