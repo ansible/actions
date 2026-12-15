@@ -1,4 +1,5 @@
 """Exercise Windows scanner installation and fail-closed artifact scanning."""
+# cspell: ignore msys
 
 import json
 import os
@@ -21,7 +22,7 @@ from pathlib import Path
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
 failure = os.environ.get("MOCK_FAILURE", "")
-with Path(os.environ["MOCK_CALLS"]).open("a") as log:
+with Path(os.environ["MOCK_CALLS"]).open("a", encoding="utf-8") as log:
     log.write(json.dumps([name, *args]) + "\n")
 if name == "uname":
     print("x86_64" if args else "MINGW64_NT-10.0")
@@ -47,7 +48,8 @@ elif name == "pwsh":
         'else\n'
         '  printf "%s\\n" "$@" > "$MOCK_SCAN_ARGS"\n'
         '  exit "${MOCK_SCAN_EXIT:-0}"\n'
-        'fi\n'
+        'fi\n',
+        encoding="utf-8",
     )
     target.chmod(0o755)
 else:
@@ -137,11 +139,14 @@ def test_windows_install_and_scan(
     binary = Path(env["HOME"]) / ".local" / "bin" / "gitleaks.exe"
     assert binary.is_file()
     if publish_path:
-        assert Path(env["GITHUB_PATH"]).read_text().strip() == str(binary.parent)
-    assert "platform=windows_x64" in Path(env["GITHUB_OUTPUT"]).read_text()
-    assert "version=8.30.1" in Path(env["GITHUB_OUTPUT"]).read_text()
+        path_output = Path(env["GITHUB_PATH"]).read_text(encoding="utf-8")
+        assert path_output.strip() == str(binary.parent)
+    output = Path(env["GITHUB_OUTPUT"]).read_text(encoding="utf-8")
+    assert "platform=windows_x64" in output
+    assert "version=8.30.1" in output
     calls = [
-        json.loads(line)[0] for line in Path(env["MOCK_CALLS"]).read_text().splitlines()
+        json.loads(line)[0]
+        for line in Path(env["MOCK_CALLS"]).read_text(encoding="utf-8").splitlines()
     ]
     assert "pwsh" in calls
     assert "unzip" not in calls
@@ -150,7 +155,7 @@ def test_windows_install_and_scan(
     env.update(INPUT_PATH=str(artifact), MOCK_SCAN_EXIT=str(scan_exit))
     result = _run("run-gitleaks.sh", env)
     assert result.returncode == scan_exit, result.stderr
-    args = Path(env["MOCK_SCAN_ARGS"]).read_text().splitlines()
+    args = Path(env["MOCK_SCAN_ARGS"]).read_text(encoding="utf-8").splitlines()
     assert args == [
         "dir",
         "-v",
@@ -196,6 +201,6 @@ def test_existing_scanner_path_with_spaces(tmp_path: Path) -> None:
     env["INPUT_PATH"] = str(artifact)
     result = _run("run-gitleaks.sh", env)
     assert result.returncode == 0, result.stderr
-    calls = Path(env["MOCK_CALLS"]).read_text()
+    calls = Path(env["MOCK_CALLS"]).read_text(encoding="utf-8")
     assert '"curl"' not in calls
     assert '"pwsh"' not in calls
