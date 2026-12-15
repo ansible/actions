@@ -278,8 +278,6 @@ jobs:
           OASDIFF_EXIT=0
           cat > /tmp/oasdiff-severity-levels.txt <<'EOF'
           response-property-enum-value-added info
-          response-property-one-of-added info
-          response-body-one-of-added info
           response-property-enum-value-removed warn
           EOF
           if [ "$has_base" = "true" ] && [ "$has_head" = "true" ]; then

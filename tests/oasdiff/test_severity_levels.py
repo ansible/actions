@@ -5,9 +5,11 @@ The breaking-change gate must match the handbook's breaking-change policy
 
 * Adding a genuinely-new response enum value is non-breaking
   (Additive Schema Changes) — the WARN-level rule must not block.
-* Adding a new ``oneOf``/``anyOf`` alternative to a response union is
-  non-breaking (Category 4 exception, broadened to any level by
-  ansible/handbook#1832) — the ERR-level rules must not block.
+* Adding a new ``oneOf`` alternative to a response union keeps oasdiff's
+  default ERR level and blocks. The Category 4 exception only applies
+  when the new alternative does not overlap existing ones (criterion 3:
+  "exactly one alternative must match"), which oasdiff cannot verify, so
+  every ``oneOf`` addition goes through the approval label.
 * Removing a value from a response enum must be flagged (Category 5
   detection column: "flags spec removal") — the info-level rule must
   block, since info findings never surface in ``breaking`` output.
@@ -44,8 +46,6 @@ BASE_SPEC = TESTS_DIR / "base-spec.yaml"
 
 EXPECTED_RULES = {
     "response-property-enum-value-added": "info",
-    "response-property-one-of-added": "info",
-    "response-body-one-of-added": "info",
     "response-property-enum-value-removed": "warn",
 }
 
@@ -118,7 +118,7 @@ def _heredoc_rules(workflow_path: Path) -> dict[str, str]:
 
 
 def test_config_file_declares_expected_rules() -> None:
-    """The reference config carries exactly the four policy overrides."""
+    """The reference config carries exactly the policy overrides."""
     assert _parse_rules(CONFIG_PATH.read_text(encoding="utf-8")) == EXPECTED_RULES
 
 
@@ -199,22 +199,43 @@ class TestSeverityOverrideBehavior:
         """A genuinely-new response enum value does not block (AC #1)."""
         assert not self._breaking(BASE_SPEC, TESTS_DIR / "nonbreaking-enum-add.yaml")
 
-    def test_union_add_passes_with_overrides(self) -> None:
-        """A new property-level oneOf alternative does not block (AC #1)."""
-        assert not self._breaking(
+    @pytest.mark.parametrize("with_overrides", [True, False])
+    def test_oneof_union_add_blocks(self, *, with_overrides: bool) -> None:
+        """A new property-level oneOf alternative blocks.
+
+        oasdiff cannot tell an overlapping alternative (which makes
+        previously valid responses ambiguous under oneOf) from a
+        non-overlapping one, so the rule stays at its default ERR level
+        and the approval label carries the non-overlap check.
+
+        Args:
+            with_overrides: Whether to pass the severity-levels file.
+        """
+        assert self._breaking(
             TESTS_DIR / "union-base.yaml",
-            TESTS_DIR / "nonbreaking-union-add.yaml",
+            TESTS_DIR / "oneof-union-add.yaml",
+            with_overrides=with_overrides,
         )
 
-    def test_top_level_union_add_passes_with_overrides(self) -> None:
-        """A new top-level response-body oneOf alternative does not block."""
-        assert not self._breaking(
+    @pytest.mark.parametrize("with_overrides", [True, False])
+    def test_oneof_top_level_union_add_blocks(self, *, with_overrides: bool) -> None:
+        """A new top-level response-body oneOf alternative blocks.
+
+        Args:
+            with_overrides: Whether to pass the severity-levels file.
+        """
+        assert self._breaking(
             TESTS_DIR / "union-top-base.yaml",
-            TESTS_DIR / "nonbreaking-top-union-add.yaml",
+            TESTS_DIR / "oneof-top-union-add.yaml",
+            with_overrides=with_overrides,
         )
 
     def test_anyof_add_passes_with_and_without_overrides(self) -> None:
-        """An anyOf addition passes regardless: oasdiff 1.18.5 has no rule."""
+        """An anyOf addition passes regardless: oasdiff 1.18.5 has no rule.
+
+        Unlike oneOf, anyOf allows multiple alternatives to match, so an
+        overlapping addition cannot invalidate a previously valid response.
+        """
         revised = TESTS_DIR / "nonbreaking-anyof-add.yaml"
         base = TESTS_DIR / "union-anyof-base.yaml"
         assert not self._breaking(base, revised, with_overrides=True)
@@ -246,22 +267,6 @@ class TestSeverityOverrideBehavior:
         assert self._breaking(
             BASE_SPEC,
             TESTS_DIR / "nonbreaking-enum-add.yaml",
-            with_overrides=False,
-        )
-
-    def test_union_add_blocks_without_overrides(self) -> None:
-        """Without overrides, oasdiff's default ERR rule blocks union adds."""
-        assert self._breaking(
-            TESTS_DIR / "union-base.yaml",
-            TESTS_DIR / "nonbreaking-union-add.yaml",
-            with_overrides=False,
-        )
-
-    def test_top_level_union_add_blocks_without_overrides(self) -> None:
-        """Without overrides, top-level union additions block."""
-        assert self._breaking(
-            TESTS_DIR / "union-top-base.yaml",
-            TESTS_DIR / "nonbreaking-top-union-add.yaml",
             with_overrides=False,
         )
 

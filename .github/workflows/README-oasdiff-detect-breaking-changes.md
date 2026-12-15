@@ -2,13 +2,11 @@
 
 `oasdiff-detect-breaking-changes.yml` and the skeleton generator in
 `openapi-changelog-fragment.yml` both pass `--severity-levels` with
-inline overrides that adjust four oasdiff 1.18.5 rules to match the
+inline overrides that adjust two oasdiff 1.18.5 rules to match the
 [API lifecycle policy](https://handbook.eng.ansible.com/Processes_Guidelines/api-lifecycle-policy):
 
 ```text
 response-property-enum-value-added info
-response-property-one-of-added info
-response-body-one-of-added info
 response-property-enum-value-removed warn
 ```
 
@@ -19,17 +17,25 @@ Why each override exists (all verified against the pinned 1.18.5):
   backed by the client-side Rule 2 requirement (clients tolerate unknown
   enum values). oasdiff's default treats it as WARN, which would block
   PRs the policy explicitly calls safe.
-* **one-of-added → info (both property and body rules)**: adding a new
-  `oneOf`/`anyOf` alternative to a response union is non-breaking per
-  the Category 4 exception, backed by client-side Rule 5. Applies at any
-  level of a response schema, per
-  [ansible/handbook#1832](https://github.com/ansible/handbook/pull/1832).
-  `anyOf` additions already pass by default — oasdiff 1.18.5 has no
-  anyOf-addition rule — which is why there is no override for one.
 * **enum-value-removed → warn**: the policy's Category 5 detection
   column says enum spec removal is flagged. At oasdiff's default info
   level the finding never appears in `breaking` output at any
   `--fail-on` setting, so a removal passed every gate silently.
+
+`response-property-one-of-added` and `response-body-one-of-added` are
+deliberately **not** overridden and keep oasdiff's default ERR level.
+The Category 4 exception for extensible response unions applies only
+when the new alternative meets the Additive Schema Changes criteria,
+including that it "does not make previously valid responses invalid or
+ambiguous under `oneOf` semantics (exactly one alternative must match)".
+An overlapping alternative breaks that, and oasdiff cannot tell an
+overlapping alternative from a non-overlapping one. Lowering these
+rules would let overlapping additions skip the approval label, so every
+`oneOf` addition still needs `breaking-change-approved`; the approver
+confirms non-overlap. `anyOf` additions pass by default (oasdiff 1.18.5
+has no anyOf-addition rule), which is consistent with the policy:
+`anyOf` allows several alternatives to match, so overlap cannot
+invalidate an existing response.
 
 The overrides are inline (heredoc) in both workflows rather than a repo
 path because reusable workflows run against the *consuming* repo's
@@ -42,9 +48,9 @@ default level is caught here rather than in a consuming repo's CI.
 
 ## What the gate still cannot check
 
-The policy's union and enum criteria — a genuinely new condition (not a
-split or reclassification of an existing value or variant), existing
-variants unchanged, and `oneOf` non-overlap — are human-review
-judgments. The gate passes all additions; reviewers own the criteria,
-per the
+The policy's "genuinely new condition" criteria — a new enum value or
+`anyOf` alternative that is not a split or reclassification of an
+existing value or variant, with existing variants unchanged — are
+human-review judgments. The gate passes those additions; reviewers own
+the criteria, per the
 [API Change Approval Process](https://handbook.eng.ansible.com/proposals/AAP-53276-api-change-approval-process).
