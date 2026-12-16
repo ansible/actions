@@ -37,9 +37,9 @@ based on these workflows and their supporting files (for example,
 or workflows in this repository through `api-contract-stable`; use their own
 versioning instead.
 
-**Updates.** Changes merge to `main`, and the tag is then moved to the new
-commit. Consumers pick up the change on their next workflow run, with no change
-in their repository.
+**Updates.** Changes merge to `main`, run in a canary consumer repository,
+and the tag is then moved to the validated commit. Consumers pick up the change
+on their next workflow run, with no change in their repository.
 
 **Protection.** A repository ruleset restricts who can create, move, or delete
 `api-contract-stable`. Tag moves are manual; see
