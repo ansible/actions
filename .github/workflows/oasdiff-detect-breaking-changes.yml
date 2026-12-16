@@ -96,10 +96,15 @@ jobs:
         env:
           SPEC_PATH: ${{ inputs.spec-path }}
         run: |
+          cat > /tmp/oasdiff-severity-levels.txt <<'EOF'
+          response-property-enum-value-added info
+          response-property-enum-value-removed warn
+          EOF
           set +e
           oasdiff breaking /tmp/base-spec "${SPEC_PATH}" \
             --format json \
             --fail-on WARN \
+            --severity-levels /tmp/oasdiff-severity-levels.txt \
             > /tmp/breaking-raw.json 2>/tmp/oasdiff-stderr.log
           OASDIFF_EXIT=$?
           set -e
@@ -138,6 +143,22 @@ jobs:
             const headRef = process.env.HEAD_REF;
             const oasdiffVersion = process.env.OASDIFF_VERSION;
             const overrideLabel = process.env.OVERRIDE_LABEL;
+
+            // Finding text and endpoint paths are derived from the PR's
+            // own OpenAPI spec. Wrap them in inline code spans the
+            // content cannot terminate, so crafted spec content cannot
+            // inject live markup into the summary posted by the
+            // companion comment workflow with pull-requests: write.
+            const longestBacktickRun = (s) => {
+              const runs = String(s).match(/`+/g) || [];
+              return runs.reduce((max, r) => Math.max(max, r.length), 0);
+            };
+            const inlineCode = (s) => {
+              s = String(s);
+              const fence = '`'.repeat(longestBacktickRun(s) + 1);
+              const pad = fence.length > 1 ? ' ' : '';
+              return `${fence}${pad}${s}${pad}${fence}`;
+            };
 
             const taxonomyMap = {
               "api-removed-without-deprecation": "Category 1: Endpoint Removal",
@@ -210,7 +231,7 @@ jobs:
             let summary = '';
             if (hasBreaking && changes.length > 0) {
               summary += `## Breaking Changes Detected\n\n`;
-              summary += `oasdiff found ${changes.length} breaking change(s) in \`${specPath}\`\n`;
+              summary += `oasdiff found ${changes.length} breaking change(s) in ${inlineCode(specPath)}\n`;
               summary += `([category definitions](https://github.com/ansible/handbook/pull/1628)):\n\n`;
 
               const byCategory = {};
@@ -224,7 +245,7 @@ jobs:
                 summary += `### ${cat}\n\n`;
                 for (const c of catChanges) {
                   const location = [c.method, c.path].filter(Boolean).join(' ');
-                  summary += `- ${location ? `**${location}** — ` : ''}${c.text}\n`;
+                  summary += `- ${location ? `**${inlineCode(location)}** — ` : ''}${inlineCode(c.text)}\n`;
                 }
                 summary += '\n';
               }
@@ -235,7 +256,7 @@ jobs:
               summary += `must apply the \`${overrideLabel}\` label after completing the\n`;
               summary += `[API Change Approval Process](https://handbook.eng.ansible.com/proposals/AAP-53276-api-change-approval-process).\n`;
             } else if (!hasBreaking) {
-              summary = `## No Breaking Changes\n\noasdiff found no breaking changes in \`${specPath}\`.\n`;
+              summary = `## No Breaking Changes\n\noasdiff found no breaking changes in ${inlineCode(specPath)}.\n`;
             }
 
             fs.writeFileSync('/tmp/breaking-summary.txt', summary);

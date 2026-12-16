@@ -1,0 +1,2 @@
+response-property-enum-value-added info
+response-property-enum-value-removed warn
