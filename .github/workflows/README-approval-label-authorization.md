@@ -23,10 +23,10 @@ fails the check.
 Add a workflow to each repository that uses the label:
 
 Reference this reusable workflow through the `api-contract-stable` tag. The
-tag is protected and moved only after a change has been validated in a canary
-consumer, so the security check does not change when the default branch moves.
+tag is protected and moved manually, so the security check does not change
+when the default branch moves.
 See [API contract workflows](../../README.md#api-contract-workflows-the-api-contract-stable-tag)
-in the repository README for scope, promotion, and how to pin a full commit SHA
+in the repository README for scope, updates, and how to pin a full commit SHA
 instead.
 
 ```yaml
