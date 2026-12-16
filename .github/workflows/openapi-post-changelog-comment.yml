@@ -47,6 +47,26 @@ jobs:
 
             const results = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
 
+            // Fragment paths, spec paths, and validation messages originate
+            // from the PR (file names, YAML content). Wrap them in code
+            // constructs that the content itself cannot terminate, so a
+            // crafted filename or error message cannot inject live markup
+            // into a comment posted with pull-requests: write.
+            const longestBacktickRun = (s) => {
+              const runs = String(s).match(/`+/g) || [];
+              return runs.reduce((max, r) => Math.max(max, r.length), 0);
+            };
+            const inlineCode = (s) => {
+              s = String(s);
+              const fence = '`'.repeat(longestBacktickRun(s) + 1);
+              const pad = fence.length > 1 ? ' ' : '';
+              return `${fence}${pad}${s}${pad}${fence}`;
+            };
+            const fencedBlock = (s, infoString) => {
+              const fence = '`'.repeat(Math.max(3, longestBacktickRun(s) + 1));
+              return `${fence}${infoString}\n${s}\n${fence}`;
+            };
+
             // No spec changes and no fragments — clean up any stale bot comment
             if (!results.has_spec_changes && !results.has_fragment) {
               core.info('No spec changes and no fragments');
@@ -135,9 +155,7 @@ jobs:
               body += `## 📝 Changelog Fragment Required\n\n`;
               body += `OpenAPI spec changes were detected, but no changelog fragment was found.\n\n`;
               body += `**Action required:** Copy the skeleton below into \`api_changelog/fragments/YYYYMMDD-<description>.yaml\`\n\n`;
-              body += `\`\`\`yaml\n`;
-              body += skeleton;
-              body += `\n\`\`\`\n\n`;
+              body += `${fencedBlock(skeleton, 'yaml')}\n\n`;
               body += `Replace the placeholders with your actual changes, then commit the file.\n`;
             }
             // Case 2: Validation failed
@@ -148,9 +166,9 @@ jobs:
                 body += `The following validation errors were found:\n\n`;
 
                 for (const [filePath, errors] of Object.entries(results.validation_errors)) {
-                  body += `**\`${filePath}\`:**\n`;
+                  body += `**${inlineCode(filePath)}:**\n`;
                   for (const error of errors) {
-                    body += `- ${error}\n`;
+                    body += `- ${inlineCode(error)}\n`;
                   }
                   body += `\n`;
                 }
@@ -166,7 +184,7 @@ jobs:
               body += `Found and validated the following fragment(s):\n\n`;
 
               for (const fragmentPath of results.fragment_paths) {
-                body += `- \`${fragmentPath}\`\n`;
+                body += `- ${inlineCode(fragmentPath)}\n`;
               }
 
               body += `\nAll fragments passed schema validation.\n`;
@@ -177,13 +195,13 @@ jobs:
               body += `A changelog fragment was found, but no OpenAPI spec changes were detected in this PR.\n\n`;
 
               for (const fragmentPath of results.fragment_paths) {
-                body += `- \`${fragmentPath}\`\n`;
+                body += `- ${inlineCode(fragmentPath)}\n`;
               }
             }
 
             // Footer with metadata
             if (results.changed_specs && results.changed_specs.length > 0) {
-              body += `\n<sub>Changed specs: \`${results.changed_specs.map(s => s.path || String(s)).join('`, `')}\`</sub>\n`;
+              body += `\n<sub>Changed specs: ${results.changed_specs.map(s => inlineCode(s.path || String(s))).join(', ')}</sub>\n`;
             }
 
             const comments = await github.paginate(github.rest.issues.listComments, {
