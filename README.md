@@ -43,8 +43,8 @@ Consumers pick up a promotion on their next workflow run, with no change in
 their repository.
 
 **Protection.** A repository ruleset restricts who can create, move, or delete
-`api-contract-stable`. Tag moves are manual and follow the documented
-promotion steps.
+`api-contract-stable`. Tag moves are manual and follow the steps in
+[Updating `api-contract-stable`](#updating-api-contract-stable).
 
 **Auditability.** Each run records the exact commit it executed. The run
 summary page lists it under "referenced workflows", and the Actions API returns
@@ -54,6 +54,73 @@ it in `referenced_workflows`.
 full commit SHA instead of the tag. If you use Dependabot or Renovate to update
 SHA pins, configure a cooldown so a new commit is not adopted before it has
 been reviewed.
+
+#### Updating `api-contract-stable`
+
+Only people on the tag ruleset's bypass list can move the tag. Every move
+changes what all consuming repositories run on their next workflow run, so
+follow these steps each time.
+
+1. **Merge the change to `main`.** Changes to the five workflows go through
+   normal PR review. Note the full SHA of the merge commit; this is the
+   candidate.
+
+2. **Review everything the move will ship.** The tag points at a whole commit,
+   so the move delivers every change between the current tag and the candidate.
+   Check the API contract files:
+
+   ```bash
+   CANDIDATE=<full commit SHA on main>
+   git fetch origin --tags
+   git diff api-contract-stable "$CANDIDATE" -- \
+     .github/workflows/oasdiff-detect-breaking-changes.yml \
+     .github/workflows/oasdiff-post-breaking-change-comment.yml \
+     .github/workflows/openapi-changelog-fragment.yml \
+     .github/workflows/openapi-post-changelog-comment.yml \
+     .github/workflows/approval-label-authorization.yml \
+     config/changelog-fragment-schema.json \
+     config/oasdiff-taxonomy-map.json \
+     config/oasdiff-severity-levels.txt
+   ```
+
+   Confirm the diff contains only the changes you intend to ship.
+
+3. **Validate in a canary.** In a fork of a consuming repository, point the
+   caller workflows at the candidate SHA (`...yml@<candidate SHA>`) and open a
+   pull request that exercises the changed workflow. For example, change the
+   OpenAPI spec for oasdiff changes, or add a changelog fragment for changelog
+   changes. Confirm the runs pass and behave as expected.
+
+4. **Move the tag** to the candidate:
+
+   ```bash
+   gh api -X PATCH repos/ansible/actions/git/refs/tags/api-contract-stable \
+     -f sha="$CANDIDATE"
+   ```
+
+   Don't create the tag or move it through a GitHub release. Publishing a
+   release triggers this repository's release workflow and lists the tag as
+   the latest release.
+
+5. **Verify the move:**
+
+   ```bash
+   gh api repos/ansible/actions/git/refs/tags/api-contract-stable --jq .object.sha
+   ```
+
+   The next run in any consuming repository lists the new SHA under
+   "referenced workflows".
+
+6. **Record the move.** Add the previous SHA, the new SHA, and a link to the
+   canary run to the PR that introduced the change.
+
+**Rolling back.** Move the tag back to the previous SHA recorded in step 6.
+Because this moves the tag backwards, add `-F force=true`:
+
+```bash
+gh api -X PATCH repos/ansible/actions/git/refs/tags/api-contract-stable \
+  -f sha=<previous SHA> -F force=true
+```
 
 ### oasdiff: Breaking Change Detection
 
