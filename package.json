@@ -11,14 +11,16 @@
     "npm-check-updates": "^23.0.0"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.22.3"
   },
   "name": "ansible-actions",
   "overrides": {
     "css-what": "8.1.0",
+    "css-select": "7.0.0",
     "glob": "14.0.8",
     "katex": ">=0.18.2",
     "minimatch": "11.0.13",
+    "node-html-parser": "9.0.22",
     "tar": "8.1.9"
   },
   "version": "0.0.1"
