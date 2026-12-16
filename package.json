@@ -1,9 +1,9 @@
 {
   "dependencies": {
-    "markdownlint-cli2": "^0.24.0",
+    "markdownlint-cli2": "^0.24.2",
     "markdownlint-cli2-formatter-pretty": "^0.0.10",
     "markdownlint-cli2-formatter-summarize": "^0.0.8",
-    "renovate": "^44.0.0"
+    "renovate": "^45.38.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.14",
@@ -15,7 +15,11 @@
   },
   "name": "ansible-actions",
   "overrides": {
-    "katex": ">=0.18.2"
+    "css-what": "8.1.0",
+    "glob": "14.0.8",
+    "katex": ">=0.18.2",
+    "minimatch": "11.0.13",
+    "tar": "8.1.9"
   },
   "version": "0.0.1"
 }
