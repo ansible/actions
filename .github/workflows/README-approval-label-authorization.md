@@ -26,8 +26,7 @@ Reference this reusable workflow through the `api-contract-stable` tag. The
 tag is protected and moved manually, so the security check does not change
 when the default branch moves.
 See [API contract workflows](../../README.md#api-contract-workflows-the-api-contract-stable-tag)
-in the repository README for scope, updates, and how to pin a full commit SHA
-instead.
+in the repository README for scope and updates.
 
 ```yaml
 name: approval-label-authorization

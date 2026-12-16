@@ -49,11 +49,6 @@ in their repository.
 summary page lists it under "referenced workflows", and the Actions API returns
 it in `referenced_workflows`.
 
-**Pinning instead.** Repositories that prefer to review each update can pin a
-full commit SHA instead of the tag. If you use Dependabot or Renovate to update
-SHA pins, configure a cooldown so a new commit is not adopted before it has
-been reviewed.
-
 #### Updating `api-contract-stable`
 
 Only people on the tag ruleset's bypass list can move the tag.
