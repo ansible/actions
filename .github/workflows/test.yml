@@ -157,6 +157,32 @@ jobs:
         # job installs (AAP-105560).
         run: uv run pytest tests/oasdiff/ tests/changelog/ -v
 
+  dvcs:
+    needs: prek
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Prepare fixed pull request fixture
+        shell: bash
+        run: |
+          cp -R dvcs /tmp/dvcs-smoke
+          python - <<'PYTHON'
+          from pathlib import Path
+
+          action = Path("/tmp/dvcs-smoke/action.yml")
+          source = action.read_text()
+          event = "$" + "{{ toJSON(github.event.pull_request) }}"
+          fixture = "'{\"title\":\"AAP-1 smoke test\",\"head\":{\"ref\":\"fixture\"}}'"
+          assert source.count(event) == 1
+          action.write_text(source.replace(event, fixture))
+          PYTHON
+          cp -R /tmp/dvcs-smoke ./dvcs-smoke
+      - name: Smoke test DVCS action
+        uses: ./dvcs-smoke
+
   matrix:
     needs: prek
     runs-on: ubuntu-24.04
@@ -469,8 +495,10 @@ jobs:
           }
         shell: pwsh
   check:
+    if: always()
     needs:
       - tox
+      - dvcs
       - matrix
       - upload-artifact
       - oasdiff
@@ -485,3 +513,6 @@ jobs:
             Symlinked-Artifact-*
             Multi-Path-Artifact-*
           failOnError: false
+      - name: Fail if a required job did not succeed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

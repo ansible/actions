@@ -129,3 +129,5 @@ team members after completing the
 breaking changes pass with a warning instead of blocking.
 
 ## Components
+
+- [DVCS PR checker](dvcs/README.md): validate Jira issue references in pull requests.
