@@ -34,7 +34,8 @@ nor branch already matches. No third-party Python packages are installed.
 ## Migration and release
 
 After this change is merged and CI passes, release an ansible/actions version
-containing `dvcs/` and record its immutable commit SHA. Replace your existing legacy reference (for example,
+containing `dvcs/` and record its immutable commit SHA. Replace your existing
+legacy reference (for example,
 `ansible/dvcs-action@v5`) with `ansible/actions/dvcs@<reviewed-commit-sha>`;
 retain `allow_no_jira` and the job/check name to avoid disrupting branch
 protection. Remove obsolete `github_token` inputs. Test on representative PRs,
