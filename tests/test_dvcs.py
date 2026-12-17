@@ -115,11 +115,12 @@ def test_http_failure(failure: Exception) -> None:
     Args:
         failure: Simulated HTTP failure.
     """
+    env = environment()
     with (
         patch.object(checker, "urlopen", side_effect=failure),
         pytest.raises(checker.ValidationError, match="request failed"),
     ):
-        checker.validate(environment())
+        checker.validate(env)
 
 
 @pytest.mark.parametrize(
@@ -131,11 +132,12 @@ def test_bad_response(payload: bytes) -> None:
     Args:
         payload: Invalid API response.
     """
+    env = environment()
     with (
         patch.object(checker, "urlopen", return_value=io.BytesIO(payload)),
         pytest.raises(checker.ValidationError),
     ):
-        checker.validate(environment())
+        checker.validate(env)
 
 
 @pytest.mark.parametrize(
