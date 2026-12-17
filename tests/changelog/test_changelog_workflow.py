@@ -7,10 +7,51 @@ GitHub Actions environment.
 
 import json
 import re
+import shutil
 import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
+
+TESTS_DIR = Path(__file__).parent
+REPO_ROOT = TESTS_DIR.parent.parent
+OASDIFF_FIXTURES_DIR = REPO_ROOT / "tests" / "oasdiff"
+BASE_SPEC = OASDIFF_FIXTURES_DIR / "base-spec.yaml"
+
+CHANGELOG_WORKFLOW_PATH = (
+    REPO_ROOT / ".github" / "workflows" / "openapi-changelog-fragment.yml"
+)
+DETECTOR_WORKFLOW_PATH = (
+    REPO_ROOT / ".github" / "workflows" / "oasdiff-detect-breaking-changes.yml"
+)
+
+# oasdiff v1.18.5 serializes checker.Level as int: ERR=3, WARN=2, INFO=1
+LEVEL_WARN = 2
+
+
+def _jq_available() -> bool:
+    """Whether the jq binary is installed.
+
+    Skipif decorators evaluate this at import time, so this must never
+    raise on runners without the binary.
+
+    Returns:
+        True if jq is on PATH.
+    """
+    return shutil.which("jq") is not None
+
+
+def _oasdiff_available() -> bool:
+    """Whether the oasdiff binary is installed.
+
+    Skipif decorators evaluate this at import time, so this must never
+    raise on runners without the binary.
+
+    Returns:
+        True if oasdiff is on PATH.
+    """
+    return shutil.which("oasdiff") is not None
 
 
 def glob_match(pattern: str, filename: str) -> bool:
@@ -189,20 +230,50 @@ class TestSpecChangeDetection:
 
 
 class TestSkeletonBreakingDetection:
-    """Tests for oasdiff JSON level parsing in skeleton generation.
+    """The skeleton's ``breaking:`` flag must treat WARN findings as breaking.
 
-    The workflow uses jq to filter oasdiff changelog JSON. oasdiff v1.18.5
-    serializes checker.Level as an integer (ERR=3, WARN=2, INFO=1), not
-    a string.
+    Taxonomy Category 2 (handbook api-lifecycle-policy) classifies removing
+    ANY response field — required, optional, or deprecated — as breaking, and
+    the detector enforces exactly that via ``--fail-on WARN`` (ansible/actions
+    #161). The skeleton generator must gate on the same threshold: a PR the
+    detector blocks must not receive a skeleton claiming ``breaking: false``
+    with no migration guidance (AAP-105560).
+
+    oasdiff v1.18.5 serializes checker.Level as an integer (ERR=3, WARN=2,
+    INFO=1), not a string. These tests extract the threshold from the shipped
+    workflow YAML, so a regression in the workflow itself fails CI.
     """
 
-    @staticmethod
-    def _run_jq_breaking_count(oasdiff_json: list[dict[str, Any]]) -> int:
+    @classmethod
+    def _breaking_threshold(cls) -> int:
+        """Read the jq level threshold from the shipped changelog workflow.
+
+        Returns:
+            The ``N`` in ``select(.level >= N)`` as written in
+            ``openapi-changelog-fragment.yml``.
+        """
+        match = re.search(
+            r"select\(\.level >= (\d+)\)", CHANGELOG_WORKFLOW_PATH.read_text()
+        )
+        assert match, "no `select(.level >= N)` found in changelog workflow"
+        return int(match.group(1))
+
+    @classmethod
+    def _run_jq_breaking_count(cls, oasdiff_json: list[dict[str, Any]]) -> int:
+        """Count breaking findings using the workflow's actual jq filter.
+
+        Args:
+            oasdiff_json: oasdiff ``changelog --format json`` output.
+
+        Returns:
+            The number of findings the workflow would classify as breaking.
+        """
+        threshold = cls._breaking_threshold()
         result = subprocess.run(
             [  # noqa: S607
                 "jq",
                 "-r",
-                "[.[] | select(.level >= 3)] | length",
+                f"[.[] | select(.level >= {threshold})] | length",
             ],
             input=json.dumps(oasdiff_json),
             capture_output=True,
@@ -211,17 +282,25 @@ class TestSkeletonBreakingDetection:
         )
         return int(result.stdout.strip())
 
-    @pytest.mark.skipif(
-        subprocess.run(
-            ["jq", "--version"],  # noqa: S607
-            capture_output=True,
-            check=False,
-        ).returncode
-        != 0,
-        reason="jq not installed",
-    )
+    def test_workflow_threshold_includes_warn(self) -> None:
+        """WARN (level 2) findings must count as breaking in the skeleton."""
+        assert self._breaking_threshold() <= LEVEL_WARN
+
+    def test_detector_and_generator_thresholds_aligned(self) -> None:
+        """Whatever the detector fails on, the generator must call breaking.
+
+        The detector runs ``oasdiff breaking --fail-on WARN`` (WARN=2); the
+        generator's jq threshold must select the same set of findings.
+        """
+        match = re.search(r"--fail-on (\w+)", DETECTOR_WORKFLOW_PATH.read_text())
+        assert match, "no --fail-on found in detector workflow"
+        # oasdiff levels: ERR=3, WARN=2, INFO=1
+        detector_threshold = {"ERR": 3, "WARN": 2, "INFO": 1}[match.group(1)]
+        assert self._breaking_threshold() == detector_threshold
+
+    @pytest.mark.skipif(not _jq_available(), reason="jq not installed")
     def test_error_level_detected(self) -> None:
-        """ERR (level=3) should be counted as breaking."""
+        """ERR (level=3) findings are counted as breaking."""
         changes = [
             {
                 "id": "api-path-removed-without-deprecation",
@@ -232,17 +311,13 @@ class TestSkeletonBreakingDetection:
         ]
         assert self._run_jq_breaking_count(changes) == 1
 
-    @pytest.mark.skipif(
-        subprocess.run(
-            ["jq", "--version"],  # noqa: S607
-            capture_output=True,
-            check=False,
-        ).returncode
-        != 0,
-        reason="jq not installed",
-    )
-    def test_warn_level_not_breaking(self) -> None:
-        """WARN (level=2) should not be counted as breaking."""
+    @pytest.mark.skipif(not _jq_available(), reason="jq not installed")
+    def test_warn_level_is_breaking(self) -> None:
+        """WARN (level=2) findings are counted as breaking.
+
+        The detector blocks these (e.g. removing an optional response field,
+        taxonomy Category 2), so the skeleton must agree.
+        """
         changes = [
             {
                 "id": "response-optional-property-removed",
@@ -251,22 +326,54 @@ class TestSkeletonBreakingDetection:
                 "path": "/api/v1/users",
             }
         ]
+        assert self._run_jq_breaking_count(changes) == 1
+
+    @pytest.mark.skipif(not _jq_available(), reason="jq not installed")
+    def test_info_level_not_breaking(self) -> None:
+        """INFO (level=1) additive changes are not breaking."""
+        changes = [
+            {
+                "id": "api-path-added",
+                "level": 1,
+                "text": "API path added",
+                "path": "/api/v1/users",
+            }
+        ]
         assert self._run_jq_breaking_count(changes) == 0
 
-    @pytest.mark.skipif(
-        subprocess.run(
-            ["jq", "--version"],  # noqa: S607
-            capture_output=True,
-            check=False,
-        ).returncode
-        != 0,
-        reason="jq not installed",
-    )
+    @pytest.mark.skipif(not _jq_available(), reason="jq not installed")
     def test_mixed_levels(self) -> None:
-        """Only ERR-level entries count as breaking."""
-        changes = [
+        """WARN and ERR findings count as breaking; INFO does not."""
+        changes: list[dict[str, Any]] = [
             {"id": "api-path-added", "level": 1, "text": "Added"},
             {"id": "response-optional-property-removed", "level": 2, "text": "Warn"},
             {"id": "api-path-removed-without-deprecation", "level": 3, "text": "Err"},
         ]
-        assert self._run_jq_breaking_count(changes) == 1
+        expected = sum(c["level"] >= LEVEL_WARN for c in changes)
+        assert self._run_jq_breaking_count(changes) == expected
+
+    @pytest.mark.skipif(not _oasdiff_available(), reason="oasdiff CLI not installed")
+    def test_optional_field_removal_produces_breaking_skeleton(self) -> None:
+        """AAP-105560 repro: removing an optional response field is breaking.
+
+        The same spec pair the detector blocks on
+        (test_detects_optional_field_removal) must also yield a breaking
+        skeleton through the generator's threshold.
+        """
+        result = subprocess.run(
+            [  # noqa: S607
+                "oasdiff",
+                "changelog",
+                str(BASE_SPEC),
+                str(OASDIFF_FIXTURES_DIR / "breaking-remove-optional-field.yaml"),
+                "--format",
+                "json",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        changes = json.loads(result.stdout)
+        assert changes, "expected changelog findings for optional field removal"
+        assert all(c["level"] == LEVEL_WARN for c in changes)
+        assert self._run_jq_breaking_count(changes) == len(changes)

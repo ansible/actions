@@ -40,7 +40,7 @@ else
 fi
 
 if [[ -n "$gitleaks_cmd" ]]; then
-    version="$($gitleaks_cmd --version 2>/dev/null || true)"
+    version="$("$gitleaks_cmd" --version 2>/dev/null || true)"
     if [[ -n "$version" ]]; then
         echo "::debug::Detected ${gitleaks_cmd} version ${version} on ${platform}."
         exit 0
@@ -108,22 +108,38 @@ if [[ -z "$gitleaks_cmd" ]]; then
             fi
         done
         mkdir -p ~/.local/bin
-        if [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "cygwin"* ]]; then
-            tmp_file=$TEMP/gitleaks.zip
-        else
-            tmp_file=$(mktemp)
-        fi
+        tmp_file=$(mktemp)
         curl -Lf -o "$tmp_file" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_${platform}.${archive}"
         if [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "cygwin"* ]]; then
-            # PowerShell is available on Windows runners even when unzip is absent.
-            # Pass paths through environment variables to avoid shell interpolation.
-            GITLEAKS_ARCHIVE="$(cygpath -w "$tmp_file")"
-            GITLEAKS_DESTINATION="$(cygpath -w ~/.local/bin)"
-            export GITLEAKS_ARCHIVE GITLEAKS_DESTINATION
-            # shellcheck disable=SC2016
-            powershell.exe -NoProfile -NonInteractive -Command \
-                'Expand-Archive -LiteralPath $env:GITLEAKS_ARCHIVE -DestinationPath $env:GITLEAKS_DESTINATION -Force'
             gitleaks_cmd=~/.local/bin/gitleaks.exe
+            # Windows Git Bash does not necessarily provide unzip. Pass native
+            # paths as data so spaces and quotes cannot become PowerShell code.
+            # shellcheck disable=SC2016 # PowerShell expands these variables.
+            GITLEAKS_ARCHIVE="$(cygpath -w "$tmp_file")" \
+            GITLEAKS_BINARY="$(cygpath -w "$gitleaks_cmd")" \
+            pwsh -NoLogo -NoProfile -NonInteractive -Command '
+                $ErrorActionPreference = "Stop"
+                $archive = [System.IO.Compression.ZipFile]::OpenRead($env:GITLEAKS_ARCHIVE)
+                try {
+                    $entry = $archive.GetEntry("gitleaks.exe")
+                    if ($null -eq $entry) {
+                        throw "Gitleaks archive does not contain gitleaks.exe"
+                    }
+                    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $env:GITLEAKS_BINARY, $true)
+                } finally {
+                    $archive.Dispose()
+                }
+            '
+            # Verify the installed executable before making it available to
+            # subsequent action steps. Installation failures must block uploads.
+            version="$("$gitleaks_cmd" --version)"
+            if [[ -z "$version" ]]; then
+                echo "::error::Installed Gitleaks did not report a version."
+                exit 3
+            fi
+            if [[ -n "${GITHUB_PATH:-}" ]]; then
+                cygpath -w "$HOME/.local/bin" >> "$GITHUB_PATH"
+            fi
         else
             tar xf "$tmp_file" -C ~/.local/bin/ gitleaks
             gitleaks_cmd=~/.local/bin/gitleaks

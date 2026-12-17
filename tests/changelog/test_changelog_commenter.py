@@ -10,6 +10,7 @@ footer rendering.
 """
 
 import json
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -366,3 +367,134 @@ class TestCommenter:
         assert calls["deleted"][0]["comment_id"] == MARKER_COMMENT_ID
         # 121 comments must be fetched in 2 requests, not 5 (per_page: 100).
         assert calls["pages"]["listComments"] == EXPECTED_PAGE_REQUESTS
+
+
+def _visible_markdown(body: str) -> str:
+    """Strip code constructs from a comment body.
+
+    Approximates what GitHub renders outside code spans and fenced blocks,
+    so tests can assert that attacker-controlled content (fragment
+    filenames, validation messages, skeleton text) cannot break out of its
+    code construct and inject live markup into the comment.
+
+    Args:
+        body: The full comment body posted by the commenter.
+
+    Returns:
+        The body with fenced blocks and inline code spans removed.
+    """
+    stripped = re.sub(r"(`{3,})[\s\S]*?\n?\1", "", body)
+    stripped = re.sub(r"(`{2,})[\s\S]*?\1", "", stripped)
+    stripped = re.sub(r"`[^`\n]*`", "", stripped)
+    return stripped
+
+
+class TestMarkdownEscaping:
+    """Fragment paths, error text, and skeletons must not inject markup.
+
+    The commenter posts with ``pull-requests: write`` as the bot account.
+    Everything interpolated into the body — fragment filenames, validation
+    error messages, skeleton content — originates from the PR, so a crafted
+    filename or YAML value must not be able to escape its code construct
+    and render live links, headings, or other markup.
+    """
+
+    def test_fragment_path_cannot_escape_code_span(self, tmp_path: Path) -> None:
+        """A backtick in a fragment path cannot inject live markup.
+
+        Args:
+            tmp_path: Temporary directory for fixtures and the harness.
+        """
+        evil = "frag` — [pwned](https://evil.example) `x"
+        results = {
+            "has_spec_changes": True,
+            "has_fragment": True,
+            "validation_passed": True,
+            "validation_errors": {},
+            "skeleton_generated": False,
+            "fragment_paths": [evil, "api_changelog/fragments/ok.yaml"],
+            "changed_specs": [],
+        }
+        calls = run_commenter(tmp_path, results)
+        body = calls["created"][0]["body"]
+
+        visible = _visible_markdown(body)
+        assert "[pwned](https://evil.example)" not in visible
+        assert "frag" in body
+        assert "ok.yaml" in body
+
+    def test_validation_error_text_cannot_inject_markup(self, tmp_path: Path) -> None:
+        """Error messages and their file paths render inertly.
+
+        Args:
+            tmp_path: Temporary directory for fixtures and the harness.
+        """
+        evil_error = "schema validation failed [pwned](https://evil.example) `code`"
+        results = {
+            "has_spec_changes": True,
+            "has_fragment": True,
+            "validation_passed": False,
+            "validation_errors": {"evil`frag.yaml": [evil_error]},
+            "skeleton_generated": False,
+            "fragment_paths": [],
+            "changed_specs": [],
+        }
+        calls = run_commenter(tmp_path, results)
+        body = calls["created"][0]["body"]
+
+        visible = _visible_markdown(body)
+        assert "[pwned](https://evil.example)" not in visible
+        assert "evil" in body
+        assert "schema validation failed" in body
+
+    def test_skeleton_cannot_close_code_fence(self, tmp_path: Path) -> None:
+        """A skeleton containing a fence cannot break out of its block.
+
+        Args:
+            tmp_path: Temporary directory for fixtures and the harness.
+        """
+        skeleton = (
+            "title: frag\n```\n## INJECTED HEADING\n[pwned](https://evil.example)\n"
+        )
+        results: dict[str, Any] = {
+            "has_spec_changes": True,
+            "has_fragment": False,
+            "validation_passed": None,
+            "validation_errors": {},
+            "skeleton_generated": True,
+            "fragment_paths": [],
+            "changed_specs": [],
+        }
+        calls = run_commenter(tmp_path, results, ApiState(skeleton=skeleton))
+        body = calls["created"][0]["body"]
+
+        visible = _visible_markdown(body)
+        assert "[pwned](https://evil.example)" not in visible
+        assert "INJECTED HEADING" not in visible
+        # Content is preserved, inert, inside the fence.
+        assert "INJECTED HEADING" in body
+
+    def test_footer_spec_paths_cannot_inject_markup(self, tmp_path: Path) -> None:
+        """A crafted spec path cannot escape the footer's code span.
+
+        Args:
+            tmp_path: Temporary directory for fixtures and the harness.
+        """
+        results = {
+            "has_spec_changes": True,
+            "has_fragment": True,
+            "validation_passed": True,
+            "validation_errors": {},
+            "skeleton_generated": False,
+            "fragment_paths": ["api_changelog/fragments/ok.yaml"],
+            "changed_specs": [
+                {"path": "openapi/v1.yaml", "status": "modified"},
+                {"path": "evil`[x](https://evil.example)`spec.yaml", "status": "added"},
+            ],
+        }
+        calls = run_commenter(tmp_path, results)
+        body = calls["created"][0]["body"]
+
+        visible = _visible_markdown(body)
+        assert "[x](https://evil.example)" not in visible
+        assert "openapi/v1.yaml" in body
