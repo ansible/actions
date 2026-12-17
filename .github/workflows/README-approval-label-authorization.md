@@ -22,9 +22,11 @@ fails the check.
 
 Add a workflow to each repository that uses the label:
 
-Replace `<FULL_COMMIT_SHA>` below with the full 40-character commit SHA in
-`ansible/actions` that contains this reusable workflow. Pinning the SHA keeps
-the security check from changing silently when the default branch moves.
+Reference this reusable workflow through the `api-contract-stable` tag. The
+tag is protected and moved manually, so the security check does not change
+when the default branch moves.
+See [API contract workflows](../../README.md#api-contract-workflows-the-api-contract-stable-tag)
+in the repository README for scope and updates.
 
 ```yaml
 name: approval-label-authorization
@@ -40,7 +42,7 @@ permissions:
 
 jobs:
   approval-label-authorization:
-    uses: ansible/actions/.github/workflows/approval-label-authorization.yml@<FULL_COMMIT_SHA>
+    uses: ansible/actions/.github/workflows/approval-label-authorization.yml@api-contract-stable
     with:
       app-client-id: >-
         ${{ vars.ANSIBLE_ORG_MEMBERS_READ_ONLY_APP_CLIENT_ID }}
