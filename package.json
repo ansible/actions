@@ -1,7 +1,7 @@
 {
   "dependencies": {
-    "markdownlint-cli2": "^0.24.2",
-    "markdownlint-cli2-formatter-pretty": "^0.0.10",
+    "markdownlint-cli2": "^0.25.0",
+    "markdownlint-cli2-formatter-pretty": "^0.0.11",
     "markdownlint-cli2-formatter-summarize": "^0.0.8",
     "renovate": "^45.38.0"
   },
@@ -17,11 +17,11 @@
   "overrides": {
     "css-what": "8.1.0",
     "css-select": "7.0.0",
-    "glob": "14.0.8",
+    "glob": "15.0.9",
     "katex": ">=0.18.2",
-    "minimatch": "11.0.13",
-    "node-html-parser": "9.0.22",
-    "tar": "8.1.9"
+    "minimatch": "11.0.22",
+    "node-html-parser": "9.0.23",
+    "tar": "8.2.0"
   },
   "version": "0.0.1"
 }
